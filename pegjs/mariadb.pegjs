@@ -2774,7 +2774,7 @@ not_expr
     }
 
 comparison_expr
-  = left:additive_expr __ rh:comparison_op_right? {
+  = left:bit_or_expr __ rh:comparison_op_right? {
       if (rh === null) return left;
       else if (rh.type === 'arithmetic') {
         if (!rh.in) return createBinaryExprChain(left, rh.tail);
@@ -2805,7 +2805,7 @@ comparison_op_right
   / regexp_op_right
 
 arithmetic_op_right
-  = l:(__ arithmetic_comparison_operator __ additive_expr)+ __ i:in_op_right? {
+  = l:(__ arithmetic_comparison_operator __ bit_or_expr)+ __ i:in_op_right? {
       return { type: 'arithmetic', tail: l, in: i };
     }
 
@@ -2813,15 +2813,15 @@ arithmetic_comparison_operator
   = "<=>" / ">=" / ">" / "<=" / "<>" / "<" / "=" / "!="
 
 is_op_right
-  = KW_IS __ right:additive_expr {
+  = KW_IS __ right:bit_or_expr {
       return { op: 'IS', right: right };
     }
-  / (KW_IS __ KW_NOT) __ right:additive_expr {
+  / (KW_IS __ KW_NOT) __ right:bit_or_expr {
       return { op: 'IS NOT', right: right };
   }
 
 between_op_right
-  = op:between_or_not_between_op __  begin:additive_expr __ KW_AND __ end:additive_expr {
+  = op:between_or_not_between_op __  begin:bit_or_expr __ KW_AND __ end:bit_or_expr {
       return {
         op: op,
         right: {
@@ -2877,6 +2877,24 @@ in_op_right
       return { op: op, right: e };
     }
 
+bit_or_expr
+  = head:bit_and_expr
+    tail:(__ '|' __ bit_and_expr)* {
+      return createBinaryExprChain(head, tail);
+    }
+
+bit_and_expr
+  = head:shift_expr
+    tail:(__ '&' __ shift_expr)* {
+      return createBinaryExprChain(head, tail);
+    }
+
+shift_expr
+  = head:additive_expr
+    tail:(__ ('<<' / '>>') __ additive_expr)* {
+      return createBinaryExprChain(head, tail);
+    }
+
 additive_expr
   = head:multiplicative_expr
     tail:(__ additive_operator  __ multiplicative_expr)* {
@@ -2891,8 +2909,14 @@ additive_operator
   = "+" / "-"
 
 multiplicative_expr
+  = head:bit_xor_expr
+    tail:(__  (multiplicative_operator / LOGIC_OPERATOR)  __ bit_xor_expr)* {
+      return createBinaryExprChain(head, tail)
+    }
+
+bit_xor_expr
   = head:unary_expr_or_primary
-    tail:(__  (multiplicative_operator / LOGIC_OPERATOR)  __ unary_expr_or_primary)* {
+    tail:(__ '^' __ unary_expr_or_primary)* {
       return createBinaryExprChain(head, tail)
     }
 
@@ -2901,7 +2925,9 @@ multiplicative_operator
   / k:("div"i / "mod"i) {
     return k.toUpperCase()
   }
-  / '&' / '>>' / '<<' / '^' / '|'
+
+bitwise_operator
+  = '&' / '>>' / '<<' / '^' / '|'
 
 unary_expr_or_primary
   = primary
@@ -3637,7 +3663,7 @@ proc_additive_expr
 
 proc_multiplicative_expr
   = head:proc_primary
-    tail:(__ multiplicative_operator  __ proc_primary)* {
+    tail:(__ (multiplicative_operator / bitwise_operator)  __ proc_primary)* {
       return createBinaryExprChain(head, tail);
     }
 
