@@ -40,6 +40,27 @@ describe('SHOW COMMAND', () => {
     })
   })
 
+  it('should parse show tables', () => {
+    ['mysql', 'mariadb'].forEach(database => {
+      const opt = { database }
+      const prefix = 'SHOW TABLES'
+      expect(getParsedSql(prefix, opt)).to.be.equal(prefix)
+      expect(getParsedSql('show full tables', opt)).to.be.equal('SHOW FULL TABLES')
+      let sql = `${prefix} from db1`
+      expect(getParsedSql(sql, opt)).to.be.equal(`${prefix} FROM \`db1\``)
+      sql = `${prefix} in db1`
+      expect(getParsedSql(sql, opt)).to.be.equal(`${prefix} FROM \`db1\``)
+      sql = `${prefix} like 't%'`
+      expect(getParsedSql(sql, opt)).to.be.equal(`${prefix} LIKE 't%'`)
+      sql = `${prefix} where Tables_in_db1 = 't1'`
+      expect(getParsedSql(sql, opt)).to.be.equal(`${prefix} WHERE \`Tables_in_db1\` = 't1'`)
+      sql = "show full tables from db1 like 't%'"
+      expect(getParsedSql(sql, opt)).to.be.equal("SHOW FULL TABLES FROM `db1` LIKE 't%'")
+      expect(parser.parse(prefix, opt).tableList).to.be.eql(['show::null::null'])
+      expect(parser.parse(`${prefix} FROM db1`, opt).tableList).to.be.eql(['show::db1::null'])
+    })
+  })
+
   it('show grants for user', () => {
     const prefix = 'SHOW GRANTS'
     expect(getParsedSql(prefix)).to.be.equal(prefix)

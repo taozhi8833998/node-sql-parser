@@ -1,7 +1,7 @@
 import { exprToSQL, varToSQL } from './expr'
 import { limitToSQL } from './limit'
 import { tableToSQL, tablesToSQL } from './tables'
-import { commonOptionConnector, hasVal, literalToSQL, toUpper } from './util'
+import { commonOptionConnector, hasVal, identifierToSql, literalToSQL, toUpper } from './util'
 
 function showEventToSQL(showEventExpr) {
   const { in: inClause, from , limit } = showEventExpr
@@ -20,6 +20,13 @@ function showLikeAndWhereToSQL(showCharacterSetExpr) {
   return commonOptionConnector('WHERE', exprToSQL, expr)
 }
 
+function showTablesToSQL(showTablesExpr) {
+  return [
+    commonOptionConnector('FROM', identifierToSql, showTablesExpr.db),
+    showLikeAndWhereToSQL(showTablesExpr),
+  ].filter(hasVal).join(' ')
+}
+
 function showGrantsForUser(showGrantsForExpr) {
   const { for: forExpr } = showGrantsForExpr
   if (!forExpr) return
@@ -31,7 +38,7 @@ function showGrantsForUser(showGrantsForExpr) {
 
 function showToSQL(showExpr) {
   let { keyword } = showExpr
-  const { suffix } = showExpr
+  const { prefix, suffix } = showExpr
   let str = ''
   switch (toUpper(keyword)) {
     case 'BINLOG':
@@ -49,6 +56,9 @@ function showToSQL(showExpr) {
     case 'GRANTS':
       str = showGrantsForUser(showExpr)
       break
+    case 'TABLES':
+      str = showTablesToSQL(showExpr)
+      break
     case 'CREATE':
       str = commonOptionConnector('', tableToSQL, showExpr[suffix])
       break
@@ -59,7 +69,7 @@ function showToSQL(showExpr) {
     default:
       break
   }
-  return ['SHOW', toUpper(keyword), toUpper(suffix), str].filter(hasVal).join(' ')
+  return ['SHOW', toUpper(prefix), toUpper(keyword), toUpper(suffix), str].filter(hasVal).join(' ')
 }
 
 export {

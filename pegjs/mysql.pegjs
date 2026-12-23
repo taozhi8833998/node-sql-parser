@@ -1769,14 +1769,17 @@ show_stmt
       }
     }
   }
-  / KW_SHOW __ KW_TABLES {
-    tableList.add(`show::null::null`)
+  / KW_SHOW __ p:(KW_FULL __)? KW_TABLES __ db:((KW_FROM / KW_IN) __ ident)? __ e:(like_op_right / where_clause)? {
+    tableList.add(`show::${db ? db[2] : null}::null`)
     return {
       tableList: Array.from(tableList),
       columnList: columnListTableAlias(columnList),
       ast: {
         type: 'show',
-        keyword: 'tables'
+        prefix: p && 'full',
+        keyword: 'tables',
+        db: db && db[2],
+        expr: e
       }
     }
   }
