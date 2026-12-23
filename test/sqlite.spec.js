@@ -416,4 +416,15 @@ describe('sqlite', () => {
       `WITH "cte1"("col1", "col2") AS (VALUES ('Name1','type1')), "cte2" AS (SELECT 'Name2' AS "col1", 'type1' AS "col2" UNION ALL SELECT 'Name3', 'type1') SELECT "v"."col1" FROM "cte1" AS "v" UNION ALL SELECT "u"."col1" FROM "cte2" AS "u"`
     );
   });
+
+  it('should support over without partition by', () => {
+    let sql = 'SELECT SUM(b) OVER () FROM t'
+    expect(getParsedSql(sql)).to.be.equal('SELECT SUM("b") OVER () FROM "t"')
+    sql = 'SELECT SUM(b) OVER (ORDER BY d) FROM t'
+    expect(getParsedSql(sql)).to.be.equal('SELECT SUM("b") OVER (ORDER BY "d" ASC) FROM "t"')
+    sql = 'SELECT COUNT(*) OVER (), ROW_NUMBER() OVER (ORDER BY d DESC) FROM t'
+    expect(getParsedSql(sql)).to.be.equal('SELECT COUNT(*) OVER (), ROW_NUMBER() OVER (ORDER BY "d" DESC) FROM "t"')
+    sql = 'SELECT SUM(b) OVER (PARTITION BY c ORDER BY d) FROM t'
+    expect(getParsedSql(sql)).to.be.equal('SELECT SUM("b") OVER (PARTITION BY "c" ORDER BY "d" ASC) FROM "t"')
+  })
 })
