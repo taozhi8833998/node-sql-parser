@@ -1399,6 +1399,27 @@ describe('mysql', () => {
       expect(parser.sqlify(ast, mariadb)).to.be.equal(backSQL)
     })
 
+    it('should group arithmetic, shift and bitwise operators by precedence', () => {
+      const shape = expr => expr.type === 'binary_expr' ? `(${shape(expr.left)} ${expr.operator} ${shape(expr.right)})` : String(expr.value)
+      const SHAPE_LIST = [
+        ['SELECT 1 + 2 << 3', '((1 + 2) << 3)'],
+        ['SELECT 1 | 2 & 4', '(1 | (2 & 4))'],
+        ['SELECT 1 & 2 << 3', '(1 & (2 << 3))'],
+        ['SELECT 8 >> 1 << 2', '((8 >> 1) << 2)'],
+        ['SELECT 2 * 3 ^ 1', '(2 * (3 ^ 1))'],
+        ['SELECT 1 | 2 + 3 * 4', '(1 | (2 + (3 * 4)))'],
+        ['SELECT 1 | 2 = 3', '((1 | 2) = 3)'],
+      ]
+      SHAPE_LIST.forEach(([sql, expected]) => {
+        let ast = parser.astify(sql)
+        expect(shape(ast.columns[0].expr)).to.be.equal(expected)
+        expect(parser.sqlify(ast)).to.be.equal(sql)
+        ast = parser.astify(sql, mariadb)
+        expect(shape(ast.columns[0].expr)).to.be.equal(expected)
+        expect(parser.sqlify(ast, mariadb)).to.be.equal(sql)
+      })
+    })
+
     it('should have spaces between keywords', () => {
       const sql = 'CREATE TABLE `foo` (`id` int UNIQUEKEYONUPDATECASCADE)'
       expect(parser.astify.bind(parser, sql)).to.throw('Expected "#", ")", ",", "--", "/*", "AS", "AUTO_INCREMENT", "CHARACTER", "CHECK", "COLLATE", "COLUMN_FORMAT", "COMMENT", "CONSTRAINT", "DEFAULT", "GENERATED", "KEY", "NOT NULL", "NULL", "PRIMARY", "REFERENCES", "STORAGE", "UNIQUE", or [ \\t\\n\\r] but "O" found.')
